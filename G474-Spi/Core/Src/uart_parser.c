@@ -2,6 +2,7 @@
 #include "stm32g4xx_hal.h"
 #include "parser_spi.h"
 #include "debug_commands.h"
+#include <stdint.h>
 
 extern UART_HandleTypeDef huart2;
 
@@ -198,6 +199,36 @@ static void parse_spi_test(char* tokens[], int token_count) {
     parser_spi_test();
 }
 
+// Parse ADC read ADC1 command: adc.read.adc1
+static void parse_adc_read_adc1(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid adc.read.adc1 format");
+        return;
+    }
+    
+    parser_adc_read_adc1();
+}
+
+// Parse ADC read ADC2 command: adc.read.adc2
+static void parse_adc_read_adc2(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid adc.read.adc2 format");
+        return;
+    }
+    
+    parser_adc_read_adc2();
+}
+
+// Parse ADC read all command: adc.read.all
+static void parse_adc_read_all(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid adc.read.all format");
+        return;
+    }
+    
+    parser_adc_read_all();
+}
+
 // Parse echo command: echo <message>
 static void parse_echo(char* tokens[], int token_count) {
     if (token_count < 2) {
@@ -224,10 +255,9 @@ static void parse_help(char* tokens[], int token_count) {
     }
     
     const char* help_text = "Available commands:\n"
-                           "  test - Test UART parser\n"
                            "  echo <message> - Echo back the message\n"
                            "  help - Show this help\n"
-                           "  debug <subcommand> - Debug commands\n"
+                           "  debug.<subcommand> - Debug commands\n"
                            "  spi.read <length> - Read SPI data\n"
                            "  spi.write <data1> <data2> ... - Write SPI data\n"
                            "  spi.transfer <tx1> <tx2> ... <length> - SPI transfer\n"
@@ -241,42 +271,37 @@ static void parse_help(char* tokens[], int token_count) {
                            "  spi.dac.software - DAC software LDAC\n"
                            "  spi.dac.debug - DAC debug (state-based)\n"
                            "  spi.dac.debug.stop - Stop DAC debug execution\n"
+                           "  adc.read.adc1 - Read ADC1 (PA0)\n"
+                           "  adc.read.adc2 - Read ADC2 (PC0)\n"
+                           "  adc.read.all - Read all ADC channels\n"
                            "Debug subcommands:\n"
-                           "  debug start - Start debug mode\n"
-                           "  debug stop - Reset MCU\n"
-                           "  debug gpio.<PIN> - Toggle GPIO pin\n"
-                           "  debug list - List available pins\n"
-                           "  debug status - Show debug status";
+                           "  debug.start - Start debug mode\n"
+                           "  debug.stop - Reset MCU\n"
+                           "  debug.gpio.<PIN> - Toggle GPIO pin\n"
+                           "  debug.list - List available pins\n"
+                           "  debug.status - Show debug status";
     
     uart_parser_send_response(help_text);
 }
 
-// Parse test command: test
-static void parse_test(char* tokens[], int token_count) {
-    if (token_count != 1) {
-        uart_parser_send_error("Invalid test format");
-        return;
-    }
-    
-    uart_parser_send_ok("UART parser is working!");
-}
 
-// Parse debug command: debug <subcommand>
+
+// Parse debug command: debug.<subcommand>
 static void parse_debug(char* tokens[], int token_count) {
-    if (token_count < 2) {
-        uart_parser_send_error("Invalid debug format. Use: debug <subcommand>");
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid debug format. Use: debug.<subcommand>");
         return;
     }
     
-    // Reconstruct the debug arguments (skip "debug" token)
-    char args[128];
-    strcpy(args, tokens[1]);
-    for (int i = 2; i < token_count; i++) {
-        strcat(args, " ");
-        strcat(args, tokens[i]);
+    // Extract subcommand from "debug.subcommand" format
+    char* subcommand = strchr(tokens[0], '.');
+    if (subcommand == NULL) {
+        uart_parser_send_error("Invalid debug format. Use: debug.<subcommand>");
+        return;
     }
     
-    handle_debug_command(args);
+    subcommand++; // Skip the dot
+    handle_debug_command(subcommand);
 }
 
 // Main command parser
@@ -296,13 +321,11 @@ void uart_parser_process(char* command_str) {
     }
     
     // Parse command type
-    if (strcmp(tokens[0], "test") == 0) {
-        parse_test(tokens, token_count);
-    } else if (strcmp(tokens[0], "echo") == 0) {
+    if (strcmp(tokens[0], "echo") == 0) {
         parse_echo(tokens, token_count);
     } else if (strcmp(tokens[0], "help") == 0) {
         parse_help(tokens, token_count);
-    } else if (strcmp(tokens[0], "debug") == 0) {
+    } else if (strncmp(tokens[0], "debug.", 6) == 0) {
         parse_debug(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.read") == 0) {
         parse_spi_read(tokens, token_count);
@@ -326,6 +349,12 @@ void uart_parser_process(char* command_str) {
         parse_spi_sync_toggle(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.test") == 0) {
         parse_spi_test(tokens, token_count);
+    } else if (strcmp(tokens[0], "adc.read.adc1") == 0) {
+        parse_adc_read_adc1(tokens, token_count);
+    } else if (strcmp(tokens[0], "adc.read.adc2") == 0) {
+        parse_adc_read_adc2(tokens, token_count);
+    } else if (strcmp(tokens[0], "adc.read.all") == 0) {
+        parse_adc_read_all(tokens, token_count);
     } else if (strcmp(tokens[0], "gpio.pb6.read") == 0) {
         parse_gpio_read(tokens, token_count);
     } else if (strcmp(tokens[0], "gpio.pb6.write") == 0) {

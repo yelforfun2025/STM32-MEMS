@@ -158,3 +158,74 @@ void parser_spi_test(void) {
     
     uart_parser_send_ok("SPI test state set - execution will occur in main loop");
 } 
+
+// ADC read function - reads ADC1 channel 1 (PA0)
+void parser_adc_read_adc1(void) {
+    extern ADC_HandleTypeDef hadc1;
+    uint32_t adc_value;
+    
+    // Start ADC conversion
+    HAL_ADC_Start(&hadc1);
+    
+    // Wait for conversion to complete
+    if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
+        adc_value = HAL_ADC_GetValue(&hadc1);
+        char response[64];
+        snprintf(response, sizeof(response), "ADC1 (PA0): %lu", adc_value);
+        uart_parser_send_ok(response);
+    } else {
+        uart_parser_send_error("ADC1 conversion timeout");
+    }
+    
+    HAL_ADC_Stop(&hadc1);
+}
+
+// ADC read function - reads ADC2 channel 6 (PC0)
+void parser_adc_read_adc2(void) {
+    extern ADC_HandleTypeDef hadc2;
+    uint32_t adc_value;
+    
+    // Start ADC conversion
+    HAL_ADC_Start(&hadc2);
+    
+    // Wait for conversion to complete
+    if (HAL_ADC_PollForConversion(&hadc2, 1000) == HAL_OK) {
+        adc_value = HAL_ADC_GetValue(&hadc2);
+        char response[64];
+        snprintf(response, sizeof(response), "ADC2 (PC0): %lu", adc_value);
+        uart_parser_send_ok(response);
+    } else {
+        uart_parser_send_error("ADC2 conversion timeout");
+    }
+    
+    HAL_ADC_Stop(&hadc2);
+}
+
+// ADC read all function - reads both ADC channels
+void parser_adc_read_all(void) {
+    extern ADC_HandleTypeDef hadc1;
+    extern ADC_HandleTypeDef hadc2;
+    uint32_t adc1_value, adc2_value;
+    
+    // Read ADC1
+    HAL_ADC_Start(&hadc1);
+    if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
+        adc1_value = HAL_ADC_GetValue(&hadc1);
+    } else {
+        adc1_value = 0xFFFF; // Error value
+    }
+    HAL_ADC_Stop(&hadc1);
+    
+    // Read ADC2
+    HAL_ADC_Start(&hadc2);
+    if (HAL_ADC_PollForConversion(&hadc2, 1000) == HAL_OK) {
+        adc2_value = HAL_ADC_GetValue(&hadc2);
+    } else {
+        adc2_value = 0xFFFF; // Error value
+    }
+    HAL_ADC_Stop(&hadc2);
+    
+    char response[64];
+    snprintf(response, sizeof(response), "ADC1 (PA0): %lu, ADC2 (PC0): %lu", adc1_value, adc2_value);
+    uart_parser_send_ok(response);
+} 
