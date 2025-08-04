@@ -1,0 +1,158 @@
+#include "parser_spi.h"
+#include "stm32g4xx_hal.h"
+#include <stdint.h>
+
+extern SPI_HandleTypeDef hspi1;
+
+// Software CS control (PB6)
+static void spi_cs_low(void) {
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_RESET);  // CS active (low)
+}
+
+static void spi_cs_high(void) {
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_SET);    // CS inactive (high)
+}
+
+// Transmit data via SPI with software CS
+void spi_transmit_data(uint8_t* data, uint32_t length) {
+    spi_cs_low();
+    HAL_SPI_Transmit(&hspi1, data, length, 1000);
+    spi_cs_high();
+}
+
+// Receive data via SPI with software CS
+void spi_receive_data(uint8_t* buffer, uint32_t length) {
+    spi_cs_low();
+    HAL_SPI_Receive(&hspi1, buffer, length, 1000);
+    spi_cs_high();
+}
+
+// Transfer data via SPI with software CS (simultaneous transmit/receive)
+void spi_transfer_data(uint8_t* tx_data, uint8_t* rx_data, uint32_t length) {
+    spi_cs_low();
+    HAL_SPI_TransmitReceive(&hspi1, tx_data, rx_data, length, 1000);
+    spi_cs_high();
+}
+
+// Parse and execute SPI read command: spi.read <length>
+void parser_spi_read(uint32_t length) {
+    uint8_t rx_buffer[32];
+    char response[128];
+    int offset = 0;
+    
+    if (length > 32) {
+        uart_parser_send_error("Length too large (max 32)");
+        return;
+    }
+    
+    // Read data
+    spi_receive_data(rx_buffer, length);
+    
+    // Format response
+    for (uint32_t i = 0; i < length; i++) {
+        offset += snprintf(response + offset, sizeof(response) - offset, 
+                          "%02X ", rx_buffer[i]);
+    }
+    
+    uart_parser_send_ok(response);
+}
+
+// Parse and execute SPI write command: spi.write <data1> <data2> ...
+void parser_spi_write(uint8_t* data, uint8_t data_count) {
+    if (data_count > 32) {
+        uart_parser_send_error("Data count too large (max 32)");
+        return;
+    }
+    
+    // Write data
+    spi_transmit_data(data, data_count);
+    
+    uart_parser_send_ok("Write completed");
+}
+
+// Parse and execute SPI transfer command: spi.transfer <tx1> <tx2> ... <length>
+void parser_spi_transfer(uint8_t* tx_data, uint8_t* rx_data, uint8_t length) {
+    if (length > 32) {
+        uart_parser_send_error("Length too large (max 32)");
+        return;
+    }
+    
+    // Transfer data (simultaneous transmit/receive)
+    spi_transfer_data(tx_data, rx_data, length);
+    
+    // Format response with received data
+    char response[128];
+    int offset = 0;
+    for (uint32_t i = 0; i < length; i++) {
+        offset += snprintf(response + offset, sizeof(response) - offset, 
+                          "%02X ", rx_data[i]);
+    }
+    
+    uart_parser_send_ok(response);
+} 
+
+// DAC AD5664R specific functions
+void parser_spi_dac_reset(void) {
+    // FULL RESET command: 0x280001 (2621441 decimal)
+    uint8_t reset_cmd[3] = {0x28, 0x00, 0x01};
+    spi_transmit_data(reset_cmd, 3);
+    uart_parser_send_ok("DAC reset completed");
+}
+
+void parser_spi_dac_internal_ref(void) {
+    // ENABLE INTERNAL REFERENCE command: 0x380001 (3670017 decimal)
+    uint8_t internal_ref_cmd[3] = {0x38, 0x00, 0x01};
+    spi_transmit_data(internal_ref_cmd, 3);
+    uart_parser_send_ok("Internal reference enabled");
+}
+
+void parser_spi_dac_all_channels(void) {
+    // ENABLE ALL DAC CHANNELS command: 0x20000F (2097167 decimal)
+    uint8_t all_channels_cmd[3] = {0x20, 0x00, 0x0F};
+    spi_transmit_data(all_channels_cmd, 3);
+    uart_parser_send_ok("All DAC channels enabled");
+}
+
+void parser_spi_dac_software_ldac(void) {
+    // ENABLE SOFTWARE LDAC command: 0x300000 (3145728 decimal)
+    uint8_t software_ldac_cmd[3] = {0x30, 0x00, 0x00};
+    spi_transmit_data(software_ldac_cmd, 3);
+    uart_parser_send_ok("Software LDAC enabled");
+}
+
+// DAC debug function - sends reset and internal reference commands in sequence
+void parser_spi_dac_debug(void) {
+    // FULL RESET command: 0x280001 (2621441 decimal)
+    uint8_t reset_cmd[3] = {0x28, 0x00, 0x01};
+    spi_transmit_data(reset_cmd, 3);
+    
+    // Small delay between commands
+    HAL_Delay(10);
+    
+    // ENABLE INTERNAL REFERENCE command: 0x380001 (3670017 decimal)
+    uint8_t internal_ref_cmd[3] = {0x38, 0x00, 0x01};
+    spi_transmit_data(internal_ref_cmd, 3);
+    
+    // Small delay between commands
+    HAL_Delay(10);
+    
+    // Repeat the sequence
+    spi_transmit_data(reset_cmd, 3);
+    HAL_Delay(10);
+    spi_transmit_data(internal_ref_cmd, 3);
+    
+    uart_parser_send_ok("DAC debug sequence completed (reset/internal/reset/internal)");
+}
+
+// Simple SPI test function - sends continuous pattern
+void parser_spi_test(void) {
+    uint8_t test_pattern[8] = {0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55};
+    
+    // Send the pattern 10 times
+    for (int i = 0; i < 10; i++) {
+        spi_transmit_data(test_pattern, 8);
+        HAL_Delay(100); // 100ms delay between transmissions
+    }
+    
+    uart_parser_send_ok("SPI test pattern sent (10x 0xAA 0x55 pattern)");
+} 

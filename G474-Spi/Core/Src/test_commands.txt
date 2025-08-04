@@ -1,0 +1,32 @@
+# UART Command Parser Test Commands
+# Send these commands via UART2 to test the parser
+
+# SPI Commands (Generic - no address assumption)
+spi.read 4
+spi.read 8
+spi.write 0x01 0x02 0x03 0x04
+spi.write 1 2 3 4 5 6
+spi.transfer 0x01 0x02 0x03 4
+spi.transfer 0xAA 0xBB 0xCC 0xDD 8
+spi.test
+
+# DAC AD5664R Commands
+spi.dac.reset
+spi.dac.internal
+spi.dac.all
+spi.dac.software
+spi.dac.debug
+
+# GPIO Commands (PB6 is SPI CS - should read HIGH when idle)
+gpio.pb6.read
+gpio.pb6.write 1
+gpio.pb6.write 0
+gpio.pb6.write 0b1
+
+# Error cases
+spi.read
+spi.write
+spi.transfer
+gpio.pb6.read extra
+gpio.pb6.write 2
+unknown_command 

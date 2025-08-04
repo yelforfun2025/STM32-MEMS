@@ -1,0 +1,27 @@
+# Build outputs
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.d
+.build/
+Debug/
+Release/
+
+# STM32CubeIDE temporary/user files
+*.launch
+*.log
+
+# STM32CubeMX autosave files
+MX_*
+.ioc.backup
+
+# IDE project metadata — we **want to keep** these!
+!.project
+!.cproject
+!.settings/
+
+# Backup/swap files
+*.swp
+*~

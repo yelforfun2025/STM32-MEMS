@@ -1,0 +1,20 @@
+# Simple UART Test Commands
+# Send these commands via UART2 to test basic UART functionality
+
+# Basic test commands (should work regardless of SPI/GPIO)
+test
+help
+echo hello world
+echo test message
+
+# GPIO commands (should work)
+gpio.pb6.read
+gpio.pb6.write 0
+gpio.pb6.read
+gpio.pb6.write 1
+gpio.pb6.read
+
+# Error cases
+unknown_command
+test extra
+echo 
