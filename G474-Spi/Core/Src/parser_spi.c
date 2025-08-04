@@ -120,39 +120,41 @@ void parser_spi_dac_software_ldac(void) {
     uart_parser_send_ok("Software LDAC enabled");
 }
 
-// DAC debug function - sends reset and internal reference commands in sequence
+// DAC debug function - sets state for main loop execution
 void parser_spi_dac_debug(void) {
-    // FULL RESET command: 0x280001 (2621441 decimal)
-    uint8_t reset_cmd[3] = {0x28, 0x00, 0x01};
-    spi_transmit_data(reset_cmd, 3);
+    // Set the state variable to trigger execution in main loop
+    extern volatile uint8_t spi_reset_internal;
+    spi_reset_internal = 1;
     
-    // Small delay between commands
-    HAL_Delay(10);
-    
-    // ENABLE INTERNAL REFERENCE command: 0x380001 (3670017 decimal)
-    uint8_t internal_ref_cmd[3] = {0x38, 0x00, 0x01};
-    spi_transmit_data(internal_ref_cmd, 3);
-    
-    // Small delay between commands
-    HAL_Delay(10);
-    
-    // Repeat the sequence
-    spi_transmit_data(reset_cmd, 3);
-    HAL_Delay(10);
-    spi_transmit_data(internal_ref_cmd, 3);
-    
-    uart_parser_send_ok("DAC debug sequence completed (reset/internal/reset/internal)");
+    uart_parser_send_ok("DAC debug state set - execution will occur in main loop");
 }
 
-// Simple SPI test function - sends continuous pattern
-void parser_spi_test(void) {
-    uint8_t test_pattern[8] = {0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55};
+// DAC debug stop function - clears the state to stop execution
+void parser_spi_dac_debug_stop(void) {
+    // Clear the state variable to stop execution in main loop
+    extern volatile uint8_t spi_reset_internal;
+    spi_reset_internal = 0;
     
-    // Send the pattern 10 times
-    for (int i = 0; i < 10; i++) {
-        spi_transmit_data(test_pattern, 8);
-        HAL_Delay(100); // 100ms delay between transmissions
+    uart_parser_send_ok("DAC debug state cleared - execution stopped");
+}
+
+// SPI sync toggle control function
+void parser_spi_sync_toggle(uint8_t enable) {
+    extern volatile uint8_t spi_sync_toggle;
+    spi_sync_toggle = enable;
+    
+    if (enable) {
+        uart_parser_send_ok("SPI sync toggle enabled - CS pin will toggle every 100ms");
+    } else {
+        uart_parser_send_ok("SPI sync toggle disabled");
     }
+}
+
+// Simple SPI test function - sets state for main loop execution
+void parser_spi_test(void) {
+    // Set the state variable to trigger execution in main loop
+    extern volatile uint8_t spi_test;
+    spi_test = 1;
     
-    uart_parser_send_ok("SPI test pattern sent (10x 0xAA 0x55 pattern)");
+    uart_parser_send_ok("SPI test state set - execution will occur in main loop");
 } 

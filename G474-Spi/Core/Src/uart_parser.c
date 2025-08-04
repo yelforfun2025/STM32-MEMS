@@ -1,6 +1,7 @@
 #include "uart_parser.h"
 #include "stm32g4xx_hal.h"
 #include "parser_spi.h"
+#include "debug_commands.h"
 
 extern UART_HandleTypeDef huart2;
 
@@ -161,6 +162,32 @@ static void parse_dac_debug(char* tokens[], int token_count) {
     parser_spi_dac_debug();
 }
 
+// Parse DAC debug stop command: spi.dac.debug.stop
+static void parse_dac_debug_stop(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid spi.dac.debug.stop format");
+        return;
+    }
+    
+    parser_spi_dac_debug_stop();
+}
+
+// Parse SPI sync toggle command: spi.sync.toggle <enable>
+static void parse_spi_sync_toggle(char* tokens[], int token_count) {
+    if (token_count != 2) {
+        uart_parser_send_error("Invalid spi.sync.toggle format. Use: spi.sync.toggle <0|1>");
+        return;
+    }
+    
+    uint8_t enable = (uint8_t)parse_number(tokens[1]);
+    if (enable > 1) {
+        uart_parser_send_error("Enable value must be 0 or 1");
+        return;
+    }
+    
+    parser_spi_sync_toggle(enable);
+}
+
 // Parse SPI test command: spi.test
 static void parse_spi_test(char* tokens[], int token_count) {
     if (token_count != 1) {
@@ -200,9 +227,11 @@ static void parse_help(char* tokens[], int token_count) {
                            "  test - Test UART parser\n"
                            "  echo <message> - Echo back the message\n"
                            "  help - Show this help\n"
+                           "  debug <subcommand> - Debug commands\n"
                            "  spi.read <length> - Read SPI data\n"
                            "  spi.write <data1> <data2> ... - Write SPI data\n"
                            "  spi.transfer <tx1> <tx2> ... <length> - SPI transfer\n"
+                           "  spi.sync.toggle <0|1> - Toggle SPI CS pin for sync\n"
                            "  spi.test - Test SPI communication\n"
                            "  gpio.pb6.read - Read GPIO PB6\n"
                            "  gpio.pb6.write <value> - Write GPIO PB6\n"
@@ -210,7 +239,14 @@ static void parse_help(char* tokens[], int token_count) {
                            "  spi.dac.internal - DAC internal reference\n"
                            "  spi.dac.all - DAC all channels\n"
                            "  spi.dac.software - DAC software LDAC\n"
-                           "  spi.dac.debug - DAC debug";
+                           "  spi.dac.debug - DAC debug (state-based)\n"
+                           "  spi.dac.debug.stop - Stop DAC debug execution\n"
+                           "Debug subcommands:\n"
+                           "  debug start - Start debug mode\n"
+                           "  debug stop - Reset MCU\n"
+                           "  debug gpio.<PIN> - Toggle GPIO pin\n"
+                           "  debug list - List available pins\n"
+                           "  debug status - Show debug status";
     
     uart_parser_send_response(help_text);
 }
@@ -223,6 +259,24 @@ static void parse_test(char* tokens[], int token_count) {
     }
     
     uart_parser_send_ok("UART parser is working!");
+}
+
+// Parse debug command: debug <subcommand>
+static void parse_debug(char* tokens[], int token_count) {
+    if (token_count < 2) {
+        uart_parser_send_error("Invalid debug format. Use: debug <subcommand>");
+        return;
+    }
+    
+    // Reconstruct the debug arguments (skip "debug" token)
+    char args[128];
+    strcpy(args, tokens[1]);
+    for (int i = 2; i < token_count; i++) {
+        strcat(args, " ");
+        strcat(args, tokens[i]);
+    }
+    
+    handle_debug_command(args);
 }
 
 // Main command parser
@@ -248,6 +302,8 @@ void uart_parser_process(char* command_str) {
         parse_echo(tokens, token_count);
     } else if (strcmp(tokens[0], "help") == 0) {
         parse_help(tokens, token_count);
+    } else if (strcmp(tokens[0], "debug") == 0) {
+        parse_debug(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.read") == 0) {
         parse_spi_read(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.write") == 0) {
@@ -264,6 +320,10 @@ void uart_parser_process(char* command_str) {
         parse_dac_software(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.dac.debug") == 0) {
         parse_dac_debug(tokens, token_count);
+    } else if (strcmp(tokens[0], "spi.dac.debug.stop") == 0) {
+        parse_dac_debug_stop(tokens, token_count);
+    } else if (strcmp(tokens[0], "spi.sync.toggle") == 0) {
+        parse_spi_sync_toggle(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.test") == 0) {
         parse_spi_test(tokens, token_count);
     } else if (strcmp(tokens[0], "gpio.pb6.read") == 0) {
