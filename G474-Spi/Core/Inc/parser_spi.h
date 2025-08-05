@@ -23,6 +23,7 @@ void parser_spi_dac_debug(void);
 void parser_spi_dac_debug_stop(void);
 void parser_spi_sync_toggle(uint8_t enable);
 void parser_spi_test(void);
+void parser_spi_test_stop(void);
 
 // ADC functions
 void parser_adc_read_adc1(void);

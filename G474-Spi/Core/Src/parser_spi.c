@@ -1,4 +1,5 @@
 #include "parser_spi.h"
+#include "uart_parser.h"
 #include "stm32g4xx_hal.h"
 #include <stdint.h>
 
@@ -154,10 +155,16 @@ void parser_spi_sync_toggle(uint8_t enable) {
 void parser_spi_test(void) {
     // Set the state variable to trigger execution in main loop
     extern volatile uint8_t spi_test;
-    spi_test = 1;
-    
+    spi_test = 1;   
     uart_parser_send_ok("SPI test state set - execution will occur in main loop");
 } 
+
+void parser_spi_test_stop(void) {
+    // Clear the state variable to stop execution in main loop
+    extern volatile uint8_t spi_test;
+    spi_test = 0;
+    uart_parser_send_ok("SPI test state cleared - execution stopped");
+}
 
 // ADC read function - reads ADC1 channel 1 (PA0)
 void parser_adc_read_adc1(void) {
