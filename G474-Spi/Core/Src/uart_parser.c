@@ -199,6 +199,16 @@ static void parse_spi_test(char* tokens[], int token_count) {
     parser_spi_test();
 }
 
+// Parse SPI test stop command: spi.test.stop
+static void parse_spi_test_stop(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid spi.test.stop format");
+        return;
+    }
+    
+    parser_spi_test_stop();
+}
+
 // Parse ADC read ADC1 command: adc.read.adc1
 static void parse_adc_read_adc1(char* tokens[], int token_count) {
     if (token_count != 1) {
@@ -263,6 +273,7 @@ static void parse_help(char* tokens[], int token_count) {
                            "  spi.transfer <tx1> <tx2> ... <length> - SPI transfer\n"
                            "  spi.sync.toggle <0|1> - Toggle SPI CS pin for sync\n"
                            "  spi.test - Test SPI communication\n"
+                           "  spi.test.stop - Stop SPI test execution\n"
                            "  gpio.pb6.read - Read GPIO PB6\n"
                            "  gpio.pb6.write <value> - Write GPIO PB6\n"
                            "  spi.dac.reset - DAC reset\n"
@@ -349,6 +360,8 @@ void uart_parser_process(char* command_str) {
         parse_spi_sync_toggle(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.test") == 0) {
         parse_spi_test(tokens, token_count);
+    } else if (strcmp(tokens[0], "spi.test.stop") == 0) {
+        parse_spi_test_stop(tokens, token_count);
     } else if (strcmp(tokens[0], "adc.read.adc1") == 0) {
         parse_adc_read_adc1(tokens, token_count);
     } else if (strcmp(tokens[0], "adc.read.adc2") == 0) {

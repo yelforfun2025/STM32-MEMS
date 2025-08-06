@@ -147,7 +147,7 @@ int main(void)
     if (spi_sync_toggle) {
         // Toggle SPI CS pin (PB6) to show sync activity
         HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_6);
-        HAL_Delay(100); // Toggle every 100ms when active
+        HAL_Delay(20); // Toggle every 100ms when active
     }
     
     if (spi_reset_internal) {
@@ -159,7 +159,7 @@ int main(void)
         spi_transmit_data(reset_cmd, 3);
         HAL_Delay(10);
         spi_transmit_data(internal_ref_cmd, 3);
-        HAL_Delay(10);
+        HAL_Delay(20);
         
         // Note: State is NOT cleared here - it will continue executing
         // Use 'spi.dac.debug.stop' command to stop execution
@@ -168,18 +168,8 @@ int main(void)
     if (spi_test) {
         // Execute SPI test pattern
         uint8_t test_pattern[8] = {0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55};
-        
-        // Send the pattern 10 times
-        for (int i = 0; i < 10; i++) {
-            spi_transmit_data(test_pattern, 8);
-            HAL_Delay(100); // 100ms delay between transmissions
-        }
-        
-        // Clear the state after execution
-        spi_test = 0;
-        
-        // Send completion message via UART
-        uart_parser_send_ok("SPI test pattern sent (10x 0xAA 0x55 pattern)");
+        spi_transmit_data(test_pattern, 8);
+        HAL_Delay(20);
     }
   }
   /* USER CODE END 3 */
