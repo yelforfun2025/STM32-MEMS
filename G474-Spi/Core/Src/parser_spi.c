@@ -121,6 +121,18 @@ void parser_spi_dac_software_ldac(void) {
     uart_parser_send_ok("Software LDAC enabled");
 }
 
+void parser_spi_picoamp_init(void){
+    //2621441 Decimal or 0x280001 to command FULL RESET
+    //3670017 Decimal or 0x380001 to command ENABLE INTERNAL REFERENCE
+    //2097167 Decimal or 0x20000F to command ENABLE ALL DAC CHANNELS
+    //3145728 Decimal or 0x300000 to command ENABLE SOFTWARE LDAC
+    parser_spi_dac_reset();
+    parser_spi_dac_internal_ref();
+    parser_spi_dac_all_channels();
+    parser_spi_dac_software_ldac();
+    uart_parser_send_ok("MEMS Picoamp initialization completed");
+}
+
 // DAC debug function - sets state for main loop execution
 void parser_spi_dac_debug(void) {
     // Set the state variable to trigger execution in main loop
@@ -166,73 +178,75 @@ void parser_spi_test_stop(void) {
     uart_parser_send_ok("SPI test state cleared - execution stopped");
 }
 
-// ADC read function - reads ADC1 channel 1 (PA0)
+// ADC read function - reads ADC1 all 4 channels (PA0, PA1, PC3, PB0)
 void parser_adc_read_adc1(void) {
     extern ADC_HandleTypeDef hadc1;
-    uint32_t adc_value;
+    uint32_t adc_values[4];
     
     // Start ADC conversion
     HAL_ADC_Start(&hadc1);
     
-    // Wait for conversion to complete
-    if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
-        adc_value = HAL_ADC_GetValue(&hadc1);
-        char response[64];
-        snprintf(response, sizeof(response), "ADC1 (PA0): %lu", adc_value);
-        uart_parser_send_ok(response);
-    } else {
-        uart_parser_send_error("ADC1 conversion timeout");
+    // Read all 4 channels
+    for (int i = 0; i < 4; i++) {
+        if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
+            adc_values[i] = HAL_ADC_GetValue(&hadc1);
+        } else {
+            adc_values[i] = 0xFFFF; // Error value
+        }
     }
     
     HAL_ADC_Stop(&hadc1);
+    
+    char response[128];
+    snprintf(response, sizeof(response), "ADC1 - PA0: %lu, PA1: %lu, PC3: %lu, PB0: %lu", 
+             adc_values[0], adc_values[1], adc_values[2], adc_values[3]);
+    uart_parser_send_ok(response);
 }
 
-// ADC read function - reads ADC2 channel 6 (PC0)
+// ADC read function - reads ADC2 both channels (PC0, PC1)
 void parser_adc_read_adc2(void) {
     extern ADC_HandleTypeDef hadc2;
-    uint32_t adc_value;
+    uint32_t adc_values[2];
     
     // Start ADC conversion
     HAL_ADC_Start(&hadc2);
     
-    // Wait for conversion to complete
-    if (HAL_ADC_PollForConversion(&hadc2, 1000) == HAL_OK) {
-        adc_value = HAL_ADC_GetValue(&hadc2);
-        char response[64];
-        snprintf(response, sizeof(response), "ADC2 (PC0): %lu", adc_value);
-        uart_parser_send_ok(response);
-    } else {
-        uart_parser_send_error("ADC2 conversion timeout");
+    // Read both channels
+    for (int i = 0; i < 2; i++) {
+        if (HAL_ADC_PollForConversion(&hadc2, 1000) == HAL_OK) {
+            adc_values[i] = HAL_ADC_GetValue(&hadc2);
+        } else {
+            adc_values[i] = 0xFFFF; // Error value
+        }
     }
     
-    HAL_ADC_Stop(&hadc2);
-}
-
-// ADC read all function - reads both ADC channels
-void parser_adc_read_all(void) {
-    extern ADC_HandleTypeDef hadc1;
-    extern ADC_HandleTypeDef hadc2;
-    uint32_t adc1_value, adc2_value;
-    
-    // Read ADC1
-    HAL_ADC_Start(&hadc1);
-    if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
-        adc1_value = HAL_ADC_GetValue(&hadc1);
-    } else {
-        adc1_value = 0xFFFF; // Error value
-    }
-    HAL_ADC_Stop(&hadc1);
-    
-    // Read ADC2
-    HAL_ADC_Start(&hadc2);
-    if (HAL_ADC_PollForConversion(&hadc2, 1000) == HAL_OK) {
-        adc2_value = HAL_ADC_GetValue(&hadc2);
-    } else {
-        adc2_value = 0xFFFF; // Error value
-    }
     HAL_ADC_Stop(&hadc2);
     
     char response[64];
-    snprintf(response, sizeof(response), "ADC1 (PA0): %lu, ADC2 (PC0): %lu", adc1_value, adc2_value);
+    snprintf(response, sizeof(response), "ADC2 - PC0: %lu, PC1: %lu", 
+             adc_values[0], adc_values[1]);
+    uart_parser_send_ok(response);
+}
+
+// ADC read all function - reads all 4 ADC1 channels (PA0, PA1, PC3, PB0)
+void parser_adc_read_all(void) {
+    extern ADC_HandleTypeDef hadc1;
+    uint32_t adc1_values[4];
+    
+    // Read ADC1 (4 channels)
+    HAL_ADC_Start(&hadc1);
+    for (int i = 0; i < 4; i++) {
+        if (HAL_ADC_PollForConversion(&hadc1, 1000) == HAL_OK) {
+            adc1_values[i] = HAL_ADC_GetValue(&hadc1);
+        } else {
+            adc1_values[i] = 0xFFFF; // Error value
+        }
+    }
+    HAL_ADC_Stop(&hadc1);
+    
+    char response[128];
+    snprintf(response, sizeof(response),
+             "ADC1 - PA0: %lu, PA1: %lu, PC3: %lu, PB0: %lu",
+             adc1_values[0], adc1_values[1], adc1_values[2], adc1_values[3]);
     uart_parser_send_ok(response);
 } 

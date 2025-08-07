@@ -1,15 +1,14 @@
 #ifndef PARSER_GPIO_H
 #define PARSER_GPIO_H
 
-#include "main.h"
-#include "uart_parser.h"
+#include <stdint.h>
 
-// GPIO parser function declarations
-void parser_gpio_read(void);
-void parser_gpio_write(uint32_t value);
+// GPIO parser functions
+void parser_gpio_process(char* tokens[], int token_count);
 
-// GPIO helper functions
-GPIO_PinState gpio_read_pb6(void);
-void gpio_write_pb6(GPIO_PinState state);
+// Individual GPIO command parsers
+void parse_gpio_read(char* tokens[], int token_count);
+void parse_gpio_write(char* tokens[], int token_count);
+void parse_gpio_mems_en(char* tokens[], int token_count);
 
 #endif // PARSER_GPIO_H 
