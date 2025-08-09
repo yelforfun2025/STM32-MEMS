@@ -128,12 +128,20 @@ int main(void)
   MX_ADC2_Init();
   MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
-  
   // Initialize UART parser
   uart_parser_init();
   
-  // Start UART receive interrupt
-  HAL_UART_Receive_IT(&huart2, (uint8_t*)&uart_rx_byte, 1);
+  // Start UART receive interrupt FIRST (before any prints)
+  HAL_UART_Receive_IT(&huart2, &uart_rx_byte, 1);
+  
+  // Small delay to ensure UART is ready
+  HAL_Delay(50);
+  
+  // Clear any startup overrun flags
+  __HAL_UART_CLEAR_OREFLAG(&huart2);
+  
+  // Send startup message
+  uart_parser_send_response("G474-Spi initialized - Type 'help' for commands");
   
   // Start PWM output on PA8 and PA9 (TIM1 Channel 1 and 2)
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
@@ -513,18 +521,6 @@ static void MX_USART2_UART_Init(void)
   huart2.Init.ClockPrescaler = UART_PRESCALER_DIV1;
   huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
   if (HAL_UART_Init(&huart2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_SetTxFifoThreshold(&huart2, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_SetRxFifoThreshold(&huart2, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_DisableFifoMode(&huart2) != HAL_OK)
   {
     Error_Handler();
   }

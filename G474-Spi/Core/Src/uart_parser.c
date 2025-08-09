@@ -129,6 +129,8 @@ void uart_parser_process(char* command_str) {
         parse_echo(tokens, token_count);
     } else if (strcmp(tokens[0], "help") == 0) {
         parse_help(tokens, token_count);
+    } else if (strcmp(tokens[0], "reset") == 0) {
+        uart_parser_reset();
     } else if (strncmp(tokens[0], "debug.", 6) == 0) {
         parse_debug(tokens, token_count);
     } else if (strncmp(tokens[0], "spi.", 4) == 0) {
@@ -150,15 +152,8 @@ void uart_parser_process(char* command_str) {
 
 // Send response via UART
 void uart_parser_send_response(const char* response) {
-    HAL_StatusTypeDef status1 = HAL_UART_Transmit(&huart2, (uint8_t*)response, strlen(response), 1000);
-    HAL_StatusTypeDef status2 = HAL_UART_Transmit(&huart2, (uint8_t*)"\r\n", 2, 1000);
-    
-    // Debug: Check if transmission failed
-    if (status1 != HAL_OK || status2 != HAL_OK) {
-        // If transmission fails, try to send error message
-        const char* error_msg = "UART TX ERROR\r\n";
-        HAL_UART_Transmit(&huart2, (uint8_t*)error_msg, strlen(error_msg), 1000);
-    }
+    HAL_UART_Transmit(&huart2, (uint8_t*)response, strlen(response), 1000);
+    HAL_UART_Transmit(&huart2, (uint8_t*)"\r\n", 2, 1000);
 }
 
 // Send OK response
@@ -181,12 +176,25 @@ void uart_parser_init(void) {
     memset(uart_rx_buffer, 0, sizeof(uart_rx_buffer));
 }
 
+// Reset UART parser
+void uart_parser_reset(void) {
+    uart_rx_index = 0;
+    memset(uart_rx_buffer, 0, sizeof(uart_rx_buffer));
+    // Send a connection message
+    uart_parser_send_response("UART connection ready");
+}
+
 // UART receive callback (call this from HAL_UART_RxCpltCallback)
 void uart_parser_rx_callback(uint8_t data) {
+    // Clear buffer if we receive a carriage return/line feed on an empty buffer
+    // This indicates a fresh connection or terminal reset
+    if ((data == '\r' || data == '\n') && uart_rx_index == 0) {
+        return; // Ignore empty lines, just restart reception
+    }
+    
     if (data == '\r' || data == '\n') {
         if (uart_rx_index > 0) {
             uart_rx_buffer[uart_rx_index] = '\0';
-            uart_parser_send_response("Processing command...");
             uart_parser_process(uart_rx_buffer);
             uart_rx_index = 0;
         }

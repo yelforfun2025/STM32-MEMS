@@ -32,6 +32,26 @@ static void parse_echo(char* tokens[], int token_count) {
     uart_parser_send_ok(message);
 }
 
+// Parse test command: test
+static void parse_test(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid test format");
+        return;
+    }
+    
+    uart_parser_send_ok("UART test successful");
+}
+
+// Parse reset command: reset
+static void parse_reset(char* tokens[], int token_count) {
+    if (token_count != 1) {
+        uart_parser_send_error("Invalid reset format");
+        return;
+    }
+    
+    uart_parser_reset();
+}
+
 // Parse help command: help
 static void parse_help(char* tokens[], int token_count) {
     if (token_count != 1) {
@@ -39,44 +59,20 @@ static void parse_help(char* tokens[], int token_count) {
         return;
     }
     
-         const char* help_text = "Available commands:\n"
-                            "  echo <message> - Echo back the message\n"
-                            "  help - Show this help\n"
-                            "  debug.<subcommand> - Debug commands\n"
-                            "  spi.read <length> - Read SPI data\n"
-                            "  spi.write <data1> <data2> ... - Write SPI data\n"
-                            "  spi.transfer <tx1> <tx2> ... <length> - SPI transfer\n"
-                            "  spi.sync.toggle <0|1> - Toggle SPI CS pin for sync\n"
-                            "  spi.test - Test SPI communication\n"
-                            "  spi.test.stop - Stop SPI test execution\n"
-                            "  gpio.pb0.read - Read GPIO PB0 (SP1_SYNC)\n"
-                            "  gpio.pb0.write <value> - Write GPIO PB0 (SP1_SYNC)\n"
-                            "  gpio.pb4.read - Read GPIO PB4 (MEMS_EN)\n"
-                            "  gpio.pb4.write <value> - Write GPIO PB4 (MEMS_EN)\n"
-                            "  pwm <number> - Set PWM frequency (base * 60)\n"
-                            "  pwm.500 - Set PWM to 500Hz base (30kHz output)\n"
-                            "  pwm.1k - Set PWM to 1kHz base (60kHz output)\n"
-                            "  pwm.2k - Set PWM to 2kHz base (120kHz output)\n"
-                            "  pwm.18k - Set PWM to 300Hz base (18kHz output)\n"
-                            "  pwm.30k - Set PWM to 30kHz base (1.8MHz output)\n"
-                            "  pwm.test - Test PWM channels\n"
-                            "  spi.dac.reset - DAC reset\n"
-                            "  spi.dac.init - Initialize picoamp DAC sequence\n"
-                            "  spi.dac.internal - DAC internal reference\n"
-                            "  spi.dac.all - DAC all channels\n"
-                            "  spi.dac.software - DAC software LDAC\n"
-                            "  spi.dac.debug - DAC debug (state-based)\n"
-                            "  spi.dac.debug.stop - Stop DAC debug execution\n"
-                            "  adc.read.adc1 - Read ADC1 (PA0, PA1)\n"
-                            "  adc.read.all - Read all 2 ADC1 channels\n"
-                            "Debug subcommands:\n"
-                            "  debug.start - Start debug mode\n"
-                            "  debug.stop - Reset MCU\n"
-                            "  debug.gpio.<PIN> - Toggle GPIO pin\n"
-                            "  debug.list - List available pins\n"
-                            "  debug.status - Show debug status";
-    
-    uart_parser_send_response(help_text);
+    // Send simplified help text to prevent UART issues
+    uart_parser_send_response("Available commands:");
+    uart_parser_send_response("  echo <message> - Echo back the message");
+    uart_parser_send_response("  test - Test UART communication");
+    uart_parser_send_response("  reset - Reset UART parser state");
+    uart_parser_send_response("  help - Show this help");
+    uart_parser_send_response("  spi.read <length> - Read SPI data");
+    uart_parser_send_response("  spi.write <data1> <data2> ... - Write SPI data");
+    uart_parser_send_response("  gpio.pb0.read - Read GPIO PB0 (SP1_SYNC)");
+    uart_parser_send_response("  gpio.pb4.read - Read GPIO PB4 (MEMS_EN)");
+    uart_parser_send_response("  pwm <number> - Set PWM frequency");
+    uart_parser_send_response("  adc.read.all - Read all ADC channels");
+    uart_parser_send_response("  debug.start - Start debug mode");
+    uart_parser_send_response("  debug.stop - Reset MCU");
 }
 
 // Parse debug command: debug.<subcommand>
@@ -116,6 +112,10 @@ void uart_parser_process(char* command_str) {
     // Parse command type
     if (strcmp(tokens[0], "echo") == 0) {
         parse_echo(tokens, token_count);
+    } else if (strcmp(tokens[0], "test") == 0) {
+        parse_test(tokens, token_count);
+    } else if (strcmp(tokens[0], "reset") == 0) {
+        parse_reset(tokens, token_count);
     } else if (strcmp(tokens[0], "help") == 0) {
         parse_help(tokens, token_count);
     } else if (strncmp(tokens[0], "debug.", 6) == 0) {
@@ -139,15 +139,8 @@ void uart_parser_process(char* command_str) {
 
 // Send response via UART
 void uart_parser_send_response(const char* response) {
-    HAL_StatusTypeDef status1 = HAL_UART_Transmit(&huart2, (uint8_t*)response, strlen(response), 1000);
-    HAL_StatusTypeDef status2 = HAL_UART_Transmit(&huart2, (uint8_t*)"\r\n", 2, 1000);
-    
-    // Debug: Check if transmission failed
-    if (status1 != HAL_OK || status2 != HAL_OK) {
-        // If transmission fails, try to send error message
-        const char* error_msg = "UART TX ERROR\r\n";
-        HAL_UART_Transmit(&huart2, (uint8_t*)error_msg, strlen(error_msg), 1000);
-    }
+    HAL_UART_Transmit(&huart2, (uint8_t*)response, strlen(response), 1000);
+    HAL_UART_Transmit(&huart2, (uint8_t*)"\r\n", 2, 1000);
 }
 
 // Send OK response
@@ -170,12 +163,25 @@ void uart_parser_init(void) {
     memset(uart_rx_buffer, 0, sizeof(uart_rx_buffer));
 }
 
+// Reset UART parser state (call this when connection is re-established)
+void uart_parser_reset(void) {
+    uart_rx_index = 0;
+    memset(uart_rx_buffer, 0, sizeof(uart_rx_buffer));
+    // Send a connection message
+    uart_parser_send_response("UART connection ready");
+}
+
 // UART receive callback (call this from HAL_UART_RxCpltCallback)
 void uart_parser_rx_callback(uint8_t data) {
+    // Clear buffer if we receive a carriage return/line feed on an empty buffer
+    // This indicates a fresh connection or terminal reset
+    if ((data == '\r' || data == '\n') && uart_rx_index == 0) {
+        return; // Ignore empty lines, just restart reception
+    }
+    
     if (data == '\r' || data == '\n') {
         if (uart_rx_index > 0) {
             uart_rx_buffer[uart_rx_index] = '\0';
-            uart_parser_send_response("Processing command...");
             uart_parser_process(uart_rx_buffer);
             uart_rx_index = 0;
         }

@@ -27,6 +27,7 @@ typedef struct {
 
 // Function declarations
 void uart_parser_init(void);
+void uart_parser_reset(void);
 void uart_parser_process(char* command_str);
 void uart_parser_send_response(const char* response);
 void uart_parser_send_ok(const char* data);

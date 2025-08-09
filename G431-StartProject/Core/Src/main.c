@@ -143,8 +143,14 @@ int main(void)
   // Initialize UART parser
   uart_parser_init();
   
-  // Start UART receive interrupt
+  // Start UART receive interrupt FIRST (before any prints)
   HAL_UART_Receive_IT(&huart2, &uart_rx_byte, 1);
+  
+  // Small delay to ensure UART is ready
+  HAL_Delay(50);
+  
+  // Clear any startup overrun flags
+  __HAL_UART_CLEAR_OREFLAG(&huart2);
   
   // Start PWM channels
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
@@ -624,18 +630,6 @@ static void MX_USART2_UART_Init(void)
   huart2.Init.ClockPrescaler = UART_PRESCALER_DIV1;
   huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
   if (HAL_UART_Init(&huart2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_SetTxFifoThreshold(&huart2, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_SetRxFifoThreshold(&huart2, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  if (HAL_UARTEx_DisableFifoMode(&huart2) != HAL_OK)
   {
     Error_Handler();
   }
