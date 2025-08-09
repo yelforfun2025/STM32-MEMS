@@ -120,10 +120,10 @@ void parse_spi_test_stop(char* tokens[], int token_count) {
     parser_spi_test_stop();
 }
 
-// Parse SPI picoamp init command: spi.pico.init
-void parse_spi_pico_init(char* tokens[], int token_count) {
+// Parse DAC init command: spi.dac.init
+void parse_dac_init(char* tokens[], int token_count) {
     if (token_count != 1) {
-        uart_parser_send_error("Invalid spi.pico.init format");
+        uart_parser_send_error("Invalid spi.dac.init format");
         return;
     }
     
@@ -208,8 +208,8 @@ void parser_spi_commands_process(char* tokens[], int token_count) {
         parse_spi_test(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.test.stop") == 0) {
         parse_spi_test_stop(tokens, token_count);
-    } else if (strcmp(tokens[0], "spi.pico.init") == 0) {
-        parse_spi_pico_init(tokens, token_count);
+    } else if (strcmp(tokens[0], "spi.dac.init") == 0) {
+        parse_dac_init(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.dac.reset") == 0) {
         parse_dac_reset(tokens, token_count);
     } else if (strcmp(tokens[0], "spi.dac.internal") == 0) {

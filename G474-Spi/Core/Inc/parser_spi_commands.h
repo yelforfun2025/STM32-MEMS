@@ -14,8 +14,8 @@ void parse_spi_sync_toggle(char* tokens[], int token_count);
 void parse_spi_test(char* tokens[], int token_count);
 void parse_spi_test_stop(char* tokens[], int token_count);
 
-// Picoamp init command parser
-void parse_spi_pico_init(char* tokens[], int token_count);
+// DAC init command parser
+void parse_dac_init(char* tokens[], int token_count);
 
 // DAC command parsers
 void parse_dac_reset(char* tokens[], int token_count);

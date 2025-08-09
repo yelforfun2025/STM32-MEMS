@@ -66,7 +66,7 @@ All commands are sent via UART (USART2) at 115200 baud rate.
 | `spi.transfer <tx1> ... <len>` | SPI transfer                       |
 | `spi.sync.toggle <0|1>`        | Toggle SPI CS pin for sync         |
 | `spi.test`                     | Test SPI communication             |
-| `spi.pico.init`                | Initialize picoamp DAC sequence    |
+| `spi.dac.init`                  | Initialize picoamp DAC sequence    |
 
 ### DAC Commands (AD5664R)
 
@@ -138,7 +138,7 @@ adc.read.all
 spi.write 0xAA 0x55
 spi.read 4
 spi.transfer 0x01 0x02 0x03 3
-spi.pico.init
+spi.dac.init
 
 # DAC operations
 spi.dac.reset
