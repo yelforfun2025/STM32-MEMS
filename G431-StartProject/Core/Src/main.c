@@ -21,7 +21,16 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdint.h>
+#include "uart_parser.h"
+#include "parser_spi.h"
+#include "parser_spi_commands.h"
+#include "parser_adc.h"
+#include "parser_gpio.h"
+#include "parser_pwm.h"
 
+// Forward declaration for pwm_set_frequency
+void pwm_set_frequency(uint32_t base_freq);
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -56,7 +65,12 @@ TIM_HandleTypeDef htim6;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+uint8_t uart_rx_byte;
 
+// SPI state variables
+volatile uint8_t spi_sync_toggle = 0;
+volatile uint8_t spi_reset_internal = 0;
+volatile uint8_t spi_test = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -76,6 +90,15 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+// UART receive callback
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+    if (huart->Instance == USART2) {
+        uart_parser_rx_callback(uart_rx_byte);
+        // Restart receive interrupt
+        HAL_UART_Receive_IT(&huart2, &uart_rx_byte, 1);
+    }
+}
 
 /* USER CODE END 0 */
 
@@ -117,6 +140,18 @@ int main(void)
   MX_TIM6_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+  // Initialize UART parser
+  uart_parser_init();
+  
+  // Start UART receive interrupt
+  HAL_UART_Receive_IT(&huart2, &uart_rx_byte, 1);
+  
+  // Start PWM channels
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
+  
+  // Send startup message
+  uart_parser_send_response("G431-Spi initialized - Type 'help' for commands");
 
   /* USER CODE END 2 */
 
@@ -127,6 +162,39 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    // Handle SPI sync toggle
+    if (spi_sync_toggle) {
+        static uint32_t last_toggle = 0;
+        uint32_t current_time = HAL_GetTick();
+        
+        if (current_time - last_toggle >= 100) { // 100ms toggle
+            HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_0); // Toggle PB0 (SP1_SYNC)
+            last_toggle = current_time;
+        }
+    }
+    
+    // Handle SPI test execution
+    if (spi_test) {
+        // Simple SPI test - send test pattern
+        uint8_t test_data[4] = {0xAA, 0x55, 0xAA, 0x55};
+        spi_transmit_data(test_data, 4);
+        HAL_Delay(1000); // Wait 1 second
+        spi_test = 0; // Clear flag
+    }
+    
+    // Handle DAC debug execution
+    if (spi_reset_internal) {
+        // DAC debug sequence
+        parser_spi_dac_reset();
+        HAL_Delay(100);
+        parser_spi_dac_internal_ref();
+        HAL_Delay(100);
+        parser_spi_dac_all_channels();
+        HAL_Delay(100);
+        parser_spi_dac_software_ldac();
+        HAL_Delay(1000); // Wait 1 second
+        spi_reset_internal = 0; // Clear flag
+    }
   }
   /* USER CODE END 3 */
 }
@@ -393,17 +461,17 @@ static void MX_SPI1_Init(void)
   hspi1.Instance = SPI1;
   hspi1.Init.Mode = SPI_MODE_MASTER;
   hspi1.Init.Direction = SPI_DIRECTION_2LINES;
-  hspi1.Init.DataSize = SPI_DATASIZE_4BIT;
+  hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
   hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
-  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi1.Init.CLKPhase = SPI_PHASE_2EDGE;
   hspi1.Init.NSS = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
   hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
   hspi1.Init.CRCPolynomial = 7;
   hspi1.Init.CRCLength = SPI_CRC_LENGTH_DATASIZE;
-  hspi1.Init.NSSPMode = SPI_NSS_PULSE_ENABLE;
+  hspi1.Init.NSSPMode = SPI_NSS_PULSE_DISABLE;
   if (HAL_SPI_Init(&hspi1) != HAL_OK)
   {
     Error_Handler();
@@ -436,7 +504,7 @@ static void MX_TIM1_Init(void)
   htim1.Instance = TIM1;
   htim1.Init.Prescaler = 0;
   htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim1.Init.Period = 65535;
+  htim1.Init.Period = 9999;
   htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
   htim1.Init.RepetitionCounter = 0;
   htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
@@ -452,7 +520,7 @@ static void MX_TIM1_Init(void)
     Error_Handler();
   }
   sConfigOC.OCMode = TIM_OCMODE_PWM1;
-  sConfigOC.Pulse = 0;
+  sConfigOC.Pulse = 5000;
   sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
   sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
@@ -462,6 +530,7 @@ static void MX_TIM1_Init(void)
   {
     Error_Handler();
   }
+  sConfigOC.Pulse = 0;
   if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
   {
     Error_Handler();

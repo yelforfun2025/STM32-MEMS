@@ -71,7 +71,10 @@ void Error_Handler(void);
 #define MEMS_EN_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
-
+// Additional defines for parser functionality
+#define UART_RX_BUFFER_SIZE 256
+#define MAX_COMMAND_TOKENS 16
+#define MAX_SPI_DATA_SIZE 32
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus
